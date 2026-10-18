@@ -9,6 +9,7 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
         const int RequiredSize = 512;
         const int MaxBytes = 1_000_000;
         const int MaxParallel = 4;
+        const int MaxAttempts = 5;
 
         static readonly string[] IconExtensions = [".png", ".jpg", ".jpeg"];
 
@@ -231,7 +232,7 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
 
             try
             {
-                Record(exported, canary, await Upload(canary));
+                Record(exported, canary, await UploadWithRetry(canary));
                 Console.WriteLine($"   -> {canary.AchievementId}  \"{canary.Name}\"");
             }
             catch (Exception ex)
@@ -239,10 +240,10 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
                 Console.WriteLine($"[ERROR] Google refused the first icon, \"{canary.Name}\", so nothing else was sent:");
                 Console.WriteLine($"        {ex.Message}");
 
-                if (ex is UploadRefusedException { Status: System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.Gone or System.Net.HttpStatusCode.MethodNotAllowed })
+                if (ex is UploadRefusedException { Status: System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.Gone or System.Net.HttpStatusCode.MethodNotAllowed or System.Net.HttpStatusCode.ServiceUnavailable })
                 {
                     Console.WriteLine();
-                    Console.WriteLine("Google has marked the image upload of the Publishing API deprecated, and this looks like it is gone.");
+                    Console.WriteLine($"Google has marked the image upload of the Publishing API deprecated, and it answered the same way all {MaxAttempts} times; it may be gone.");
                     Console.WriteLine("Upload the icons from the plan above by hand: Play Games Services > Setup and management > Achievements > the achievement > Icon.");
                 }
 
@@ -258,7 +259,7 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
                 await throttle.WaitAsync();
                 try
                 {
-                    var url = await Upload(icon);
+                    var url = await UploadWithRetry(icon);
 
                     lock (gate)
                         Record(exported, icon, url);
@@ -283,6 +284,26 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
 
         static void Record(Dictionary<string, ManifestRow> exported, LocalIcon icon, string url)
             => exported[icon.AchievementId] = new ManifestRow(icon.AchievementId, icon.Name, System.IO.Path.GetFileName(icon.Path), url, icon.Sha256);
+
+        async Task<string> UploadWithRetry(LocalIcon icon)
+        {
+            for (var attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    return await Upload(icon);
+                }
+                catch (UploadRefusedException ex) when (IsTransient(ex.Status) && attempt < MaxAttempts)
+                {
+                    Console.WriteLine($"  [Attempt {attempt}/{MaxAttempts}] {icon.AchievementId} failed: {ex.Message}");
+                    Console.WriteLine("  Waiting 5 seconds before retrying...");
+                    await Task.Delay(TimeSpan.FromSeconds(5));
+                }
+            }
+        }
+
+        static bool IsTransient(System.Net.HttpStatusCode status)
+            => status == System.Net.HttpStatusCode.TooManyRequests || (int)status >= 500;
 
         async Task<string> Upload(LocalIcon icon)
         {
