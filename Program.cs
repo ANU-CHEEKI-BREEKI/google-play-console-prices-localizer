@@ -101,6 +101,7 @@ config.IapTranslationsFilePath = Path.Combine(configDirectory, config.IapTransla
 config.ReleaseNotesFilePath = Path.Combine(configDirectory, config.ReleaseNotesFilePath);
 config.ListingTranslationsFilePath = Path.Combine(configDirectory, config.ListingTranslationsFilePath);
 config.StoreImagesDirPath = Path.Combine(configDirectory, config.StoreImagesDirPath);
+config.AchievementIconsDirPath = Path.Combine(configDirectory, config.AchievementIconsDirPath);
 config.VitalsOutputPath = Path.Combine(configDirectory, config.VitalsOutputPath);
 
 
@@ -120,6 +121,7 @@ config.IapTranslationsFilePath = args.TryGetOption("--csv", config.IapTranslatio
 config.ReleaseNotesFilePath = args.TryGetOption("--csv", config.ReleaseNotesFilePath);
 config.ListingTranslationsFilePath = args.TryGetOption("--csv", config.ListingTranslationsFilePath);
 config.StoreImagesDirPath = args.TryGetOption("--images-dir", config.StoreImagesDirPath);
+config.AchievementIconsDirPath = args.TryGetOption("--icons-dir", config.AchievementIconsDirPath);
 config.DefaultLanguageCode = args.TryGetOption("--language", config.DefaultLanguageCode);
 
 var sourceLocales = args.TryGetOption("--source-locales", "");

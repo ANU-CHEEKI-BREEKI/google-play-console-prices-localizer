@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Google.Apis.AndroidPublisher.v3;
 using Google.Apis.AndroidPublisher.v3.Data;
+using static ANU.APIs.GoogleDeveloperAPI.IAPManaging.ImageFiles;
 
 namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
 {

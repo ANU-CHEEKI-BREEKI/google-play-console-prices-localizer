@@ -32,12 +32,14 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
                 ("export", "release-notes") => new Command_LocalesExportReleaseNotes(),
                 ("export", "listing" or "listings") => new Command_LocalesExportListing(),
                 ("export", "images" or "screenshots") => new Command_LocalesExportImages(),
+                ("export", "achievement-icons") => new Command_LocalesExportAchievementIcons(),
 
                 ("import", "achievements") => new Command_LocalesImportAchievements(),
                 ("import", "iaps") => new Command_LocalesImportIaps(),
                 ("import", "release-notes") => new Command_LocalesImportReleaseNotes(),
                 ("import", "listing" or "listings") => new Command_LocalesImportListing(),
                 ("import", "images" or "screenshots") => new Command_LocalesImportImages(),
+                ("import", "achievement-icons") => new Command_LocalesImportAchievementIcons(),
 
                 _ => new Unknown(name, target),
             };
@@ -78,11 +80,13 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
             Console.WriteLine("locales export release-notes [options]");
             Console.WriteLine("locales export listing [options]");
             Console.WriteLine("locales export images [options]");
+            Console.WriteLine("locales export achievement-icons [options]");
             Console.WriteLine("locales import achievements [options]");
             Console.WriteLine("locales import iaps [options]");
             Console.WriteLine("locales import release-notes [options]");
             Console.WriteLine("locales import listing [options]");
             Console.WriteLine("locales import images [options]");
+            Console.WriteLine("locales import achievement-icons [options]");
             Console.WriteLine();
             Console.WriteLine();
 
@@ -100,11 +104,13 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
             CommandLinesUtils.PrintOption("export release-notes", "Write the release notes of one track release into a translatable csv.");
             CommandLinesUtils.PrintOption("export listing", "Write the store page texts - app name, short and full description - into a translatable csv.");
             CommandLinesUtils.PrintOption("export images", "Download the store screenshots, icon and feature graphic into one folder per language.");
+            CommandLinesUtils.PrintOption("export achievement-icons", "Download the icon of every achievement into one folder, '<achievement_id>.png' each. The same icon serves every language.");
             CommandLinesUtils.PrintOption("import achievements", "Write a translated achievements csv back into Play Games Services.");
             CommandLinesUtils.PrintOption("import iaps", "Write a translated products csv back into the One-time product listings. Prices are never part of the request.");
             CommandLinesUtils.PrintOption("import release-notes", "Write a translated release notes csv back into one track release. The draft by default, a released version only with --live.");
             CommandLinesUtils.PrintOption("import listing", "Write a translated store page csv back into the store listing, as one committed edit.");
             CommandLinesUtils.PrintOption("import images", "Upload the localized store images back, replacing each set that has local files.");
+            CommandLinesUtils.PrintOption("import achievement-icons", "Upload the redrawn achievement icons into the draft, only the ones that differ from the export.");
 
             Console.WriteLine();
             Console.WriteLine("Run 'locales <subcommand> --help' for the options of one subcommand.");
@@ -124,6 +130,8 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
             CommandLinesUtils.PrintDescription("locales import listing -n                  # what the csv would change, sent nowhere", 4);
             CommandLinesUtils.PrintDescription("locales export images                      # every store image into per language folders", 4);
             CommandLinesUtils.PrintDescription("locales import images --locales uk         # the localized ukrainian images go up", 4);
+            CommandLinesUtils.PrintDescription("locales export achievement-icons           # every achievement icon into one folder", 4);
+            CommandLinesUtils.PrintDescription("locales import achievement-icons -n        # which redrawn icons would go up, sent nowhere", 4);
         }
 
         /// <summary>a subcommand that does not exist, kept as a CommandBase so the router stays uniform</summary>

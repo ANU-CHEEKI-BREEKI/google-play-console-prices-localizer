@@ -44,6 +44,8 @@ public class Config
     /// </summary>
     public string StoreImagesDirPath { get; set; } = "./store-images";
 
+    public string AchievementIconsDirPath { get; set; } = "./achievement-icons";
+
     /// <summary>language of the store listing the 'export-iaps' and 'create-iaps' commands read and write</summary>
     public string DefaultLanguageCode { get; set; } = "en-US";
 
