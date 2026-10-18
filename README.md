@@ -538,8 +538,9 @@ The import sends only what you actually redrew:
 
 **Google marks the image upload of the Publishing API deprecated** (`imageConfigurations.upload`, gone from
 the generated client library and from the discovery document). The import calls the documented endpoint
-directly, the first icon alone. If Google refuses it, nothing else is sent, and the `-n` plan - id, size,
-name - is the checklist for the console: Play Games Services -> Setup and management -> Achievements ->
+directly, the first icon alone, five attempts on a `503`. If Google refuses it, nothing else is sent, and the
+`-n` plan - id, size, name - is the checklist for the console. On 2026-10-18 the endpoint answered
+`503 Service Unavailable` to every attempt over several hours, so expect the console route: Play Games Services -> Setup and management -> Achievements ->
 the achievement -> Icon. The console's *Import achievements* zip only creates new achievements, it cannot
 change the icon of an existing one.
 
