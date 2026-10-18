@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-
 namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
 {
     /// <summary>
@@ -100,36 +98,6 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
 
             return picked;
         }
-
-        protected static string Sha256Of(byte[] bytes)
-            => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
-
-        protected static string Sha256OfFile(string path)
-        {
-            using var stream = File.OpenRead(path);
-            return Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
-        }
-
-        /// <summary>'.png' or '.jpg' from what the bytes actually are, whatever the url promised</summary>
-        protected static string ExtensionOf(byte[] bytes)
-        {
-            if (bytes is [0xFF, 0xD8, ..])
-                return ".jpg";
-
-            if (bytes is [0x52, 0x49, 0x46, 0x46, _, _, _, _, 0x57, 0x45, 0x42, 0x50, ..])
-                return ".webp";
-
-            // png, and the fallback: Google serves store images as png or jpeg
-            return ".png";
-        }
-
-        /// <summary>the mime type Google accepts for a local file, or null for a file it never takes</summary>
-        protected static string? ContentTypeOf(string path) => Path.GetExtension(path).ToLowerInvariant() switch
-        {
-            ".png" => "image/png",
-            ".jpg" or ".jpeg" => "image/jpeg",
-            _ => null,
-        };
 
         /// <summary>one manifest line: where a remote image landed on disk, and as what</summary>
         protected record ManifestRow(string Language, string Type, int Position, string File, string ImageId, string FileSha256);

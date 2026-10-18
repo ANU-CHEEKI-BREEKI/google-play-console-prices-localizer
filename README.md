@@ -295,11 +295,13 @@ Your Play Console account needs at least the *"View app information (read-only)"
     locales export release-notes    # release notes out to a csv
     locales export listing          # the store page texts out to a csv
     locales export images           # store screenshots and graphics into per language folders
+    locales export achievement-icons  # every achievement icon into one folder
     locales import achievements     # the translated csv back in
     locales import iaps
     locales import release-notes    # the translated notes into the draft release
     locales import listing          # the translated store page back up
     locales import images           # the localized images back up
+    locales import achievement-icons  # the redrawn icons into the achievements draft
 
 Google auto translates your **store page** and nothing else. Achievements and product listings stay in
 whatever language you typed them in, in every country - and the product listing is what the Play purchase
@@ -361,8 +363,8 @@ translation pipeline covers both:
   because a translation service reads `id` as an identifier column and `Indonesian(id-ID)` as a language
 
 Every item contributes two rows (`.name`/`.description` for achievements, `.title`/`.description` for
-products). Achievements export from the **draft**, the copy the console edits; points, type, steps and
-icons are never exported and never change.
+products). Achievements export from the **draft**, the copy the console edits; points, type and steps are
+never exported and never change. Icons have a pair of their own, `achievement-icons` below.
 
 `locales export iaps` is not `export-iaps`. That one is the product definitions csv `create-iaps` reads
 back - prices, one language, one row per product.
@@ -509,6 +511,41 @@ the language), then create the folders by hand - `--all-locales` has no meaning 
 import, export again to refresh the folders and the manifest. `--keep` appends instead of replacing,
 `--types` and `--locales` narrow a run, `--images-dir` moves the whole tree
 (config: `StoreImagesDirPath`, `./store-images` next to `config.json`).
+
+#### Achievement icons: `achievement-icons`
+
+    dotnet run -- locales export achievement-icons      # every icon into ./achievement-icons
+    # redraw the ones you want, keep the file names
+    dotnet run -- locales import achievement-icons -n   # check the files, list what would go up, sent nowhere
+    dotnet run -- locales import achievement-icons      # into the draft
+
+Not a language thing at all - one icon serves every locale - but it rides the same achievements and the
+same draft, so it lives next to them. Layout: one `<achievement_id>.png` per achievement, plus an
+`icons.csv` manifest with the name, the icon url and the hash of every downloaded file. Read from the
+draft, falling back to the published copy, at full resolution.
+
+The import sends only what you actually redrew:
+
+- a file still **byte for byte what the export wrote** is skipped (the manifest knows), an achievement with
+  no file keeps its icon, a file for an id the games project does not have is skipped with a warning
+- every file is checked before anything is sent, and one bad file refuses the whole run: png or jpeg with
+  the matching extension, exactly **512x512**, at most **1 MB**, one file per achievement and **no two
+  identical icons**
+- uploaded icons land in the **draft**; publish the games services configuration to show them. Google greys
+  the icon out on its own for a revealed but locked achievement, so give it some colour
+- after an upload the manifest records the new file, so a run that failed halfway sends only the rest when
+  run again
+
+**Google marks the image upload of the Publishing API deprecated** (`imageConfigurations.upload`, gone from
+the generated client library and from the discovery document). The import calls the documented endpoint
+directly, the first icon alone, five attempts on a `503`. If Google refuses it, nothing else is sent, and the
+`-n` plan - id, size, name - is the checklist for the console. On 2026-10-18 the endpoint answered
+`503 Service Unavailable` to every attempt over several hours, so expect the console route: Play Games Services -> Setup and management -> Achievements ->
+the achievement -> Icon. The console's *Import achievements* zip only creates new achievements, it cannot
+change the icon of an existing one.
+
+`--icons-dir` moves the folder (config: `AchievementIconsDirPath`, `./achievement-icons` next to
+`config.json`).
 
 #### Setup
 

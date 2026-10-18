@@ -95,6 +95,10 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
                 "Directory the 'locales export images' and 'locales import images' subcommands use, one folder per language. If not specified, used path from global config json ('StoreImagesDirPath'), which defaults to './store-images' next to it."
             );
             CommandLinesUtils.PrintOption(
+                "--icons-dir <path>",
+                "Directory the 'locales export achievement-icons' and 'locales import achievement-icons' subcommands use, one '<achievement_id>.png' per achievement. If not specified, used path from global config json ('AchievementIconsDirPath'), which defaults to './achievement-icons' next to it."
+            );
+            CommandLinesUtils.PrintOption(
                 "--locales-file <path>",
                 "Specifies path to the json that orders the exported columns, a plain array of codes; with --all-locales its entries become columns even when empty. If not specified, used path from global config json ('LocalesFilePath'), which defaults to './locales.json' next to it."
             );
