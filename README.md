@@ -182,6 +182,18 @@ profile, and finally `../config.json`.
 
         dotnet run -- localize --iap pack_new_one,pack_new_two
 
+`upload-bundle <path.aab> | --version-code <code> [--track <name>] [--rollout] [--review] [-n]`
+    Uploads a release bundle and puts it into the track's draft release (`internal` by default),
+    next to the version codes the draft already carries (the Play Console pre-fills the retained
+    ones); its name and release notes stay. Without a draft a new release is created. With
+    `--rollout` it becomes the track's only release, because Google allows one completed release
+    per track. `--version-code <code>` takes a bundle that is already uploaded instead of a file. The file goes in 32 MB chunks, and a dropped connection resumes from the last
+    chunk Google confirmed, which is what the Play Console upload in a browser tab cannot do.
+    `--rollout` releases it to the track right away instead of leaving a draft. Apps whose changes
+    Google sends for review automatically refuse a draft commit, so they need `--review` too:
+
+        dotnet run -- upload-bundle ~/Desktop/release-1.7.10.aab --rollout --review
+
 ---
 
 ### Creating new IAPs from a csv
