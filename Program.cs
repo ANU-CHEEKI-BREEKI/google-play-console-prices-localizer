@@ -14,6 +14,7 @@ var commands = new CommandsCollection()
     new Command_Restore(),
     new Command_LocalizePrices(),
     new Command_Vitals(),
+    new Command_UploadBundle(),
     new Command_Locales(),
     new Command_Config(),
 };
