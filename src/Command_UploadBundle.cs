@@ -10,6 +10,7 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
 
         string TrackName => Args.TryGetOption("--track", "internal");
         bool Rollout => Args.HasFlag("--rollout");
+        long? UploadedVersionCode => long.TryParse(Args.TryGetOption("--version-code", ""), out var code) ? code : null;
 
         public override async Task ExecuteAsync()
         {
@@ -25,9 +26,9 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
                 }
 
                 var path = Args.Length > 1 && !Args[1].StartsWith('-') ? Args[1] : "";
-                if (!File.Exists(path))
+                if (UploadedVersionCode is null && !File.Exists(path))
                 {
-                    Console.WriteLine($"[ERROR] no bundle at '{path}'. usage: upload-bundle <path.aab>");
+                    Console.WriteLine($"[ERROR] no bundle at '{path}'. usage: upload-bundle <path.aab> | --version-code <code>");
                     return;
                 }
 
@@ -35,8 +36,10 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
                 // which takes minutes for a big one. Must be set before the first request.
                 Service!.HttpClient.Timeout = TimeSpan.FromMinutes(60);
 
-                var size = new FileInfo(path).Length;
-                Console.WriteLine($"bundle: {Path.GetFullPath(path)} ({Mb(size)} MB)");
+                if (UploadedVersionCode is null)
+                    Console.WriteLine($"bundle: {Path.GetFullPath(path)} ({Mb(new FileInfo(path).Length)} MB)");
+                else
+                    Console.WriteLine($"bundle: version code {UploadedVersionCode}, already uploaded");
                 Console.WriteLine($"reading the '{TrackName}' track...");
 
                 AppEdit? edit = null;
@@ -52,9 +55,11 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
                     track.Releases ??= [];
                     var release = track.Releases.FirstOrDefault(r => string.Equals(r.Status, "draft", StringComparison.OrdinalIgnoreCase));
 
-                    Console.WriteLine(release is null
-                        ? "no draft release in the track, a new one will be created."
-                        : $"draft release: {Describe(release)}");
+                    foreach (var existing in track.Releases)
+                        Console.WriteLine($"release: {Describe(existing)}");
+
+                    if (release is null)
+                        Console.WriteLine("no draft release in the track, a new one will be created.");
 
                     if (dryRun)
                     {
@@ -63,26 +68,31 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
                         return;
                     }
 
-                    var versionCode = await Upload(edit.Id, path, size);
+                    var versionCode = UploadedVersionCode ?? await Upload(edit.Id, path);
                     if (versionCode is null)
                         return;
 
-                    Console.WriteLine($"uploaded, version code {versionCode}.");
+                    Console.WriteLine($"version code {versionCode}.");
 
                     if (release is null)
                     {
                         release = new TrackRelease();
                         track.Releases.Add(release);
                     }
-                    else if (release.VersionCodes is { Count: > 0 } replaced)
+                    else if (release.VersionCodes is { Count: > 0 } kept)
                     {
-                        Console.WriteLine($"the draft carried version code(s) {string.Join(", ", replaced)}, the new bundle replaces them.");
+                        Console.WriteLine($"the draft already carries version code(s) {string.Join(", ", kept)}, they stay next to the new one.");
                     }
 
-                    release.VersionCodes = [versionCode];
+                    release.VersionCodes = [.. (release.VersionCodes ?? []).Where(c => c != versionCode), versionCode];
                     release.Status = Rollout ? "completed" : "draft";
 
-                    Console.WriteLine($"   -> putting {versionCode} into the '{TrackName}' track as '{release.Status}' and committing the edit...");
+                    // Google allows one completed release per track: the new one supersedes the
+                    // rest, exactly what the Play Console does when a release is rolled out
+                    if (Rollout)
+                        track.Releases = [release];
+
+                    Console.WriteLine($"   -> putting {string.Join(", ", release.VersionCodes)} into the '{TrackName}' track as '{release.Status}' and committing the edit...");
 
                     await Service.Edits.Tracks.Update(track, Package, edit.Id, track.TrackValue ?? TrackName).ExecuteAsync();
 
@@ -115,8 +125,9 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
             }
         }
 
-        async Task<long?> Upload(string editId, string path, long size)
+        async Task<long?> Upload(string editId, string path)
         {
+            var size = new FileInfo(path).Length;
             await using var stream = File.OpenRead(path);
 
             var upload = Service!.Edits.Bundles.Upload(Package, editId, stream, "application/octet-stream");
@@ -176,7 +187,7 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
                 ? string.Join(", ", list)
                 : "no bundle yet";
 
-            return $"'{release.Name}' version code(s): {codes}, notes in {(release.ReleaseNotes ?? []).Count} language(s)";
+            return $"'{release.Name}' [{release.Status}] version code(s): {codes}, notes in {(release.ReleaseNotes ?? []).Count} language(s)";
         }
 
         static string Mb(long bytes) => (bytes / 1024.0 / 1024.0).ToString("0");
@@ -188,13 +199,13 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
 
         public override void PrintHelp()
         {
-            Console.WriteLine("upload-bundle <path.aab> [--track <name>] [--rollout] [--review] [-n|--dry-run] [-v]");
+            Console.WriteLine("upload-bundle <path.aab> | --version-code <code> [--track <name>] [--rollout] [--review] [-n|--dry-run] [-v]");
             Console.WriteLine();
             Console.WriteLine();
 
             Console.WriteLine("description:");
             CommandLinesUtils.PrintDescription(Description);
-            CommandLinesUtils.PrintDescription("The bundle goes into the track's draft release, replacing any version code the draft already had; its name and release notes stay. Without a draft a new release is created.");
+            CommandLinesUtils.PrintDescription("The bundle goes into the track's draft release, next to the version codes the draft already carries (the Play Console pre-fills the retained ones); its name and release notes stay. Without a draft a new release is created. With --rollout it becomes the track's only release, as in the Play Console.");
             CommandLinesUtils.PrintDescription("The upload is sent in 32 MB chunks. When the connection drops, it continues from the last chunk Google confirmed instead of starting over.");
 
             Console.WriteLine();
@@ -203,6 +214,10 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
             CommandLinesUtils.PrintOption(
                 "--track <name>",
                 "Track to put the bundle into: internal, alpha, beta, production, or a custom track name. Default is internal."
+            );
+            CommandLinesUtils.PrintOption(
+                "--version-code <code>",
+                "Use a bundle that is already uploaded instead of uploading a file, e.g. after a commit failed once the upload had finished."
             );
             CommandLinesUtils.PrintOption(
                 "--rollout",
