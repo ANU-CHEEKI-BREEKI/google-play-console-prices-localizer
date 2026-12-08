@@ -73,9 +73,24 @@ In the file `localized-prices-template.json`, there are multipliers for each cou
     }
 
 - The program retrieves a list of all IAPs using the [Google Play Developer APIs](https://developers.google.com/android-publisher), and takes each product's base price from the `default_price` column of `product-definitions.csv` (run `export-iaps` once to create it). This is the price you can also set manually in the Google Play Console by clicking on "Update Exchange Rate".
-- Then, the program multiplies the local prices by the corresponding multipliers from the `localized-prices-template.json` file.
-- After that, the prices are rounded.
-- Then, 0.01 is subtracted from the price to make round prices like `10$` become `9.99$`.
+- Then, the program multiplies Google's converted price of every country by the corresponding multiplier from the `localized-prices-template.json` file.
+- After that, every country gets the nearest price that reads natural there, from Google's own
+  [price charming table](https://support.google.com/googleplay/android-developer/answer/16526148)
+  (`configs/price-charming.csv`): X.99 in euro and dollars, X00 yen, X0 Taiwan dollars, X9.99 hryvnia,
+  whole numbers where the currency has no cents. Rules on top of the table:
+  - a price is never set just over a round number (30.99 becomes 29.99) and rounding never lifts it over one;
+  - all products of the same base price get one price per country;
+  - neighbouring base prices never merge into one price, unless the country's ladder is too coarse to keep them apart;
+  - a price rises at most by `MaxRaisePercent` (10) in one run; a price within `RateDeadbandPercent` (10) of the
+    template stays where it is, so small currency moves change nothing; a price the old rounding pushed more than
+    `OverpricedPercent` (15) over the template comes back down.
+- `configs/price-rules.json` holds the country rules: `Fixed` price tables (Japan gets the same yen as the App Store),
+  `Keep` (countries that keep their current prices, Korea), `CharmOverrides` (Hong Kong ends in 8, Taiwan in 0) and
+  `WholeCurrencies`.
+- `--keep-level` keeps every country's current price level and only fixes the look; without it prices follow
+  today's exchange rates within the limits above.
+- Every run writes the whole plan (product, country, current, new, why) to `localize-plan.csv` next to the product
+  definitions csv. `-n` / `--dry-run` stops there and sends nothing. Only products with a changed price are sent.
 - Finally, the program uses the [Google Play Developer APIs](https://developers.google.com/android-publisher) to update the IAPs in your project on the Google Play Console.
 
 `localize` does not need a `restore` first, and never did: the base price is read from the csv,
@@ -111,13 +126,6 @@ Every run ends with a summary, because the middle of it scrolls past for ten min
 A skipped product is named with its reason - no `default_price` in the csv, no purchase option, no
 exchange rates. A failed one comes with the `--iap` line to paste and run again; nothing is ever
 half-written, a product either got its whole new price schedule or kept the old one.
-
----
-
-**Waring**
-
-Because of rounding - small prices can stay unchanged (0.99 usd became 0.99 usd).
-To fix this is required to ask google apis to convert localized price (0.99 * 72% for example) to target currency. This will make sure price a valid. But thats required more work and will take mre time for program to execute. I dont care about this to much, so i did not implement this yet.
 
 ---
 
