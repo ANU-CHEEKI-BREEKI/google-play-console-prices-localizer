@@ -129,7 +129,7 @@ half-written, a product either got its whole new price schedule or kept the old 
 
 ---
 
-Google Console does not allow decimal prices for some countries, so the `round-prices-for.json` file contains exceptions. For these countries, the prices will be rounded (no more `9.99`, only `10`).
+Google Console does not allow decimal prices for some countries, so the `round-prices-for.json` file contains exceptions. For these countries, the prices will be whole numbers (no more `9.99`, only `10`).
 
 Currently, the list of exceptions is relatively small:
 
@@ -167,6 +167,84 @@ profile, and finally `../config.json`.
 
 ---
 
+### Country price rules (new in December 2026)
+
+Until December 2026 `localize` did one thing: Google's converted price x the template multiplier,
+rounded **up** to a whole number, minus `0.01`. That produced prices nobody in the country would
+write by hand: `¥1,750` and `¥2,620` in Japan, `Rp 7,199.99` in Indonesia, `CA$1.99` for a `$0.99`
+product, `€30.99` and `zł 50.99` just over a round number, and products with the same base price
+priced differently because they were localized on different days. Now every country gets a
+price that follows its own conventions, from Google's own table.
+
+**Where the prices come from**
+
+1. Google converts every distinct base price into every country's currency (taxes included, as in
+   "Update exchange rate" in the Play Console).
+2. The converted price is multiplied by the country's multiplier from `localized-prices-template.json`.
+   That is the *target*.
+3. The *level* is picked from the target and the current price:
+   - the current price is within `RateDeadbandPercent` (10%) of the target: it stays, small currency
+     moves change nothing;
+   - the current price is more than `OverpricedPercent` (15%) over the target (old rounding pushed it
+     up): it comes down to the target;
+   - the target is higher: the price follows it, but rises by `MaxRaisePercent` (10%) at most per run;
+   - with `--keep-level` the current price level always stays; only the look is fixed.
+4. The level is set to the nearest "charming" price of the country from
+   `configs/price-charming.csv`, Google's
+   [price charming table](https://support.google.com/googleplay/android-developer/answer/16526148)
+   (one row per country, one column per price range: `X.99` for euro and dollars, `X00` / `X80` for yen,
+   `X0` for Taiwan dollars, `X000` / `X500` for rupiah, ...). Countries priced in USD or EUR because
+   their own currency is not on Play use the US or German row. Where Google's table is too coarse
+   (one allowed price between 5,000 and 10,000 guaraní), a finer local step is used instead of a
+   price 30% away.
+5. On top of the table:
+   - rounding never lifts a price over a new leading digit (`9.99` does not become `10.49`), and a
+     price just over a round number goes under it (`30.99` -> `29.99`, `101.99` -> `99.99`);
+   - a price never rises by more than `MaxRaisePercent` after rounding either;
+   - all products with the same base price get one price per country;
+   - neighbouring base prices never get the same price; the cheaper one goes a step down, or the
+     dearer one a step up, as long as that stays within 15% of its own target. When a country's
+     price ladder is too coarse for that, they share the price.
+
+**`configs/price-rules.json`**
+
+    {
+        "MaxRaisePercent": 10,
+        "OverpricedPercent": 15,
+        "RateDeadbandPercent": 10,
+        "Keep": ["KR"],
+        "Fixed": { "JP": { "0.99": 150, "4.99": 800, "9.99": 1500, "99.99": 15000 } },
+        "CharmOverrides": { "HK": ["", "8", "15,X3,X8", "X8", ...], "TW": [...] },
+        "WholeCurrencies": ["JPY", "KRW", "CLP", "COP", "HUF", "IDR", "VND", ...]
+    }
+
+- `Keep`: countries whose current prices stay as they are (only one price per base price is enforced).
+- `Fixed`: an exact price per base price for a country, here the App Store's yen so both stores ask the
+  same in Japan. A base price missing from the table is priced by the normal rules.
+- `CharmOverrides`: replaces Google's row for a country, one cell per price range in the order of the
+  csv columns (`0 - 5`, `5 - 10`, `10 - 50`, ... `above 1000000`). An empty cell falls back to the
+  normal rules.
+- `WholeCurrencies`: currencies that never get cents. `round-prices-for.json` still lists the countries
+  that Google forces to whole prices.
+
+**The plan**
+
+Every run writes `localize-plan.csv` next to the product definitions csv (`--plan <path>` to change
+it): one row per product and country with `current`, `new`, `change_percent`, `multiplier`,
+`google_converted`, `target` and `reasons`. The reasons are the rules above: `local look`,
+`one price per tier`, `was overpriced`, `rate`, `rate, raise capped at 10%`, `under the round number`,
+`tiers apart`, `same price as the cheaper tier`, `fixed table`. With `-n` / `--dry-run` the run stops
+after writing it and sends nothing, so a price run can be checked before it goes live:
+
+    dotnet run -- localize -n                  # plan only
+    dotnet run -- localize -n --keep-level     # plan, current price levels kept
+    dotnet run -- localize                     # plan, then send
+
+Only products with at least one changed price are sent. A run narrowed with `--iap` still looks at
+the whole catalog, so the products it sends stay in line with the ones it does not.
+
+---
+
 ### A couple more commands
 
 `list [-l]`
@@ -183,6 +261,10 @@ profile, and finally `../config.json`.
     within minutes instead of up to 24 hours. Much slower on Google's side, and a full region list may
     not finish within the timeout. Default is latency tolerant, which is what you want for a price
     change nobody is waiting on.
+
+`localize [-n] [--keep-level] [--plan <path>] [--price-rules <path>] [--charm <path>]`
+    Sets every country's price, see "Country price rules" above. `-n` writes the plan and sends
+    nothing, `--keep-level` keeps each country's current price level and only fixes the look.
 
 `--iap <id[,id...]>`
     Works with every command that touches products: run it only for these product ids, comma separated.
