@@ -78,6 +78,7 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
         public decimal Converted { get; init; }
         public decimal Multiplier { get; init; }
         public List<decimal> Current { get; init; } = [];
+        public List<decimal> Held { get; init; } = [];
 
         public decimal Target => Converted * Multiplier;
     }
@@ -178,6 +179,14 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
                 return result;
             }
 
+            if (tier.Held.Count > 0)
+            {
+                result.Price = result.Level = Mode(tier.Held);
+                result.Pinned = true;
+                result.Reasons.Add("same as the products not sent");
+                return result;
+            }
+
             var target = tier.Target;
             if (current.Count == 0 || target <= 0)
             {
@@ -195,7 +204,7 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
                 result.Level = target;
                 result.Reasons.Add("was overpriced");
             }
-            else if (_keepLevel || Math.Abs(reference / target - 1) <= _rules.RateDeadbandPercent / 100)
+            else if (_keepLevel || InDeadband(reference, target))
             {
                 result.Level = reference;
             }
@@ -210,7 +219,16 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
                 result.Reasons.Add("rate");
             }
 
-            result.Price = Snap(region, tier.Currency, result.Level, reference, result.Max);
+            result.Price = result.Level == reference && AllNear(region, tier.Currency, reference).Contains(reference)
+                ? UnderRound(region, tier.Currency, reference, result.Max)
+                : Snap(region, tier.Currency, result.Level, reference, result.Max);
+
+            if (!_keepLevel && result.Level == reference && !InDeadband(result.Price, target))
+            {
+                var fromTarget = Snap(region, tier.Currency, target, reference, result.Max);
+                if (InDeadband(fromTarget, target))
+                    result.Price = fromTarget;
+            }
 
             if (!result.Reasons.Contains("was overpriced")
                 && result.Price < reference
@@ -235,20 +253,25 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
                     best = below[^1];
             }
 
-            if (best >= 10)
-            {
-                var (digits, first) = Lead(best);
-                var round = first * Pow10(digits - 1);
-                if (best >= round && best < round * 1.04m)
-                {
-                    var below = Nice(region, currency, round * 0.97m, max).Where(c => c < round).ToList();
-                    if (below.Count > 0 && below[^1] >= best * 0.95m)
-                        best = below[^1];
-                }
-            }
-
-            return best;
+            return UnderRound(region, currency, best, max);
         }
+
+        private decimal UnderRound(string region, string currency, decimal price, decimal max)
+        {
+            if (price < 10)
+                return price;
+
+            var (digits, first) = Lead(price);
+            var round = first * Pow10(digits - 1);
+            if (price < round || price >= round * 1.04m)
+                return price;
+
+            var below = Nice(region, currency, round * 0.97m, max).Where(c => c < round).ToList();
+            return below.Count > 0 && below[^1] >= price * 0.95m ? below[^1] : price;
+        }
+
+        private bool InDeadband(decimal price, decimal target)
+            => Math.Abs(price / target - 1) <= _rules.RateDeadbandPercent / 100;
 
         private List<decimal> Nice(string region, string currency, decimal value, decimal max)
         {

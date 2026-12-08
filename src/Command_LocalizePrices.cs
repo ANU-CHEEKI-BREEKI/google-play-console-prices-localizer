@@ -80,6 +80,7 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
                     Parallelism()
                 );
 
+                var sending = products.Select(p => p.ProductId).ToHashSet();
                 var ladder = new PriceLadder(charm, rules, roundPricesArray, keepLevel);
                 var tierPrices = new Dictionary<(string Region, decimal BasePrice), TierPrice>();
 
@@ -92,10 +93,11 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
                         if (!rates.TryGetValue(tier.Key, out var converted))
                             continue;
 
-                        var configs = tier
-                            .Select(p => p.Option.RegionalPricingAndAvailabilityConfigs?.FirstOrDefault(c => c.RegionCode == region))
-                            .OfType<OneTimeProductPurchaseOptionRegionalPricingAndAvailabilityConfig>()
+                        var regional = tier
+                            .Select(p => (p.Product, Config: p.Option.RegionalPricingAndAvailabilityConfigs?.FirstOrDefault(c => c.RegionCode == region)))
+                            .Where(p => p.Config is not null)
                             .ToList();
+                        var configs = regional.Select(p => p.Config!).ToList();
                         if (configs.Count == 0)
                             continue;
 
@@ -110,6 +112,9 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
                             Current = [.. configs
                                 .Where(c => c.Price?.CurrencyCode == convertedPrice.CurrencyCode)
                                 .Select(c => c.Price.ToExactDecimalPrice())],
+                            Held = [.. regional
+                                .Where(p => !sending.Contains(p.Product.ProductId) && p.Config!.Price?.CurrencyCode == convertedPrice.CurrencyCode)
+                                .Select(p => p.Config!.Price.ToExactDecimalPrice())],
                         });
                     }
 
