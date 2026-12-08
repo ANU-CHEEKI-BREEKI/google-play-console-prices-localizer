@@ -187,7 +187,9 @@ price that follows its own conventions, from Google's own table.
      moves change nothing;
    - the current price is more than `OverpricedPercent` (15%) over the target (old rounding pushed it
      up): it comes down to the target;
-   - the target is higher: the price follows it, but rises by `MaxRaisePercent` (10%) at most per run;
+   - the target is higher: the price follows it, but rises by `MaxRaisePercent` (10%) at most per run.
+     A country priced far under its target climbs one step per run, so run `localize` when currencies
+     have moved (once a month or so), not twice in a row;
    - with `--keep-level` the current price level always stays; only the look is fixed.
 4. The level is set to the nearest "charming" price of the country from
    `configs/price-charming.csv`, Google's
@@ -240,8 +242,13 @@ after writing it and sends nothing, so a price run can be checked before it goes
     dotnet run -- localize -n --keep-level     # plan, current price levels kept
     dotnet run -- localize                     # plan, then send
 
-Only products with at least one changed price are sent. A run narrowed with `--iap` still looks at
-the whole catalog, so the products it sends stay in line with the ones it does not.
+Only products with at least one changed price are sent. A run narrowed with `--iap` gives the products
+it sends the price the other products of the same base price already have in each country
+(reason `same as the products not sent`), so a new product joins its tier instead of moving it.
+To re-price a whole tier, run without `--iap`.
+
+A second run right after the first changes nothing, except the next step of a capped raise: a price
+that is already one of the country's nice prices and within the deadband is kept as it is.
 
 ---
 
