@@ -590,6 +590,15 @@ refuses to hold a particular change as a draft, the import stops with Google's o
 re-run with - it never silently publishes what was meant to wait. The same default applies to
 `import images` and `import release-notes`.
 
+#### Dropping a language from the store page: `remove listing`
+
+    dotnet run -- locales remove listing --locales bn-BD,hi-IN,ne-NP,sl            # the plan, nothing deleted
+    dotnet run -- locales remove listing --locales bn-BD,hi-IN,ne-NP,sl --confirm  # deletes, as one draft edit
+
+The default language is refused. An app whose changes go to review automatically cannot hold this as a draft:
+Google says "changesNotSentForReview must not be set", and the same command with `--review` sends it. Play Games
+Services and the products keep their languages.
+
 #### Screenshots and graphics: `images`
 
     dotnet run -- locales export images              # everything into ./store-images
