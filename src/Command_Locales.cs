@@ -33,6 +33,7 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
                 ("export", "listing" or "listings") => new Command_LocalesExportListing(),
                 ("export", "images" or "screenshots") => new Command_LocalesExportImages(),
                 ("export", "achievement-icons") => new Command_LocalesExportAchievementIcons(),
+                ("export", "leaderboards") => new Command_LocalesExportLeaderboards(),
 
                 ("import", "achievements") => new Command_LocalesImportAchievements(),
                 ("import", "iaps") => new Command_LocalesImportIaps(),
@@ -40,6 +41,7 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
                 ("import", "listing" or "listings") => new Command_LocalesImportListing(),
                 ("import", "images" or "screenshots") => new Command_LocalesImportImages(),
                 ("import", "achievement-icons") => new Command_LocalesImportAchievementIcons(),
+                ("import", "leaderboards") => new Command_LocalesImportLeaderboards(),
                 ("remove", "listing" or "listings") => new Command_LocalesRemoveListing(),
 
                 _ => new Unknown(name, target),
@@ -82,12 +84,14 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
             Console.WriteLine("locales export listing [options]");
             Console.WriteLine("locales export images [options]");
             Console.WriteLine("locales export achievement-icons [options]");
+            Console.WriteLine("locales export leaderboards [options]");
             Console.WriteLine("locales import achievements [options]");
             Console.WriteLine("locales import iaps [options]");
             Console.WriteLine("locales import release-notes [options]");
             Console.WriteLine("locales import listing [options]");
             Console.WriteLine("locales import images [options]");
             Console.WriteLine("locales import achievement-icons [options]");
+            Console.WriteLine("locales import leaderboards [options]");
             Console.WriteLine("locales remove listing --locales <codes> [--confirm]");
             Console.WriteLine();
             Console.WriteLine();
@@ -107,6 +111,8 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
             CommandLinesUtils.PrintOption("export listing", "Write the store page texts - app name, short and full description - into a translatable csv.");
             CommandLinesUtils.PrintOption("export images", "Download the store screenshots, icon and feature graphic into one folder per language.");
             CommandLinesUtils.PrintOption("export achievement-icons", "Download the icon of every achievement into one folder, '<achievement_id>.png' each. The same icon serves every language.");
+            CommandLinesUtils.PrintOption("export leaderboards", "Write every leaderboard name into a translatable csv.");
+            CommandLinesUtils.PrintOption("import leaderboards", "Write a translated leaderboards csv back into Play Games Services, in the draft.");
             CommandLinesUtils.PrintOption("import achievements", "Write a translated achievements csv back into Play Games Services.");
             CommandLinesUtils.PrintOption("import iaps", "Write a translated products csv back into the One-time product listings. Prices are never part of the request.");
             CommandLinesUtils.PrintOption("import release-notes", "Write a translated release notes csv back into one track release. The draft by default, a released version only with --live.");
