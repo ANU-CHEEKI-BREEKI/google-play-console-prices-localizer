@@ -46,6 +46,12 @@ public class Config
 
     public string AchievementIconsDirPath { get; set; } = "./achievement-icons";
 
+    public string LeaderboardTranslationsFilePath { get; set; } = "./leaderboard-translations.csv";
+
+    public string GamesConfigFilePath { get; set; } = "./games-config.csv";
+
+    public string GamesDefinitionsFilePath { get; set; } = "./games-definitions.csv";
+
     /// <summary>language of the store listing the 'export-iaps' and 'create-iaps' commands read and write</summary>
     public string DefaultLanguageCode { get; set; } = "en-US";
 

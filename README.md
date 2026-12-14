@@ -665,6 +665,38 @@ change the icon of an existing one.
 `--icons-dir` moves the folder (config: `AchievementIconsDirPath`, `./achievement-icons` next to
 `config.json`).
 
+#### Creating achievements and leaderboards: `create-games`, `export-games`
+
+    dotnet run -- export-games                           # every achievement and leaderboard with id and settings -> ./games-config.csv
+    dotnet run -- create-games -n                        # check ./games-definitions.csv against the project, print the plan
+    dotnet run -- create-games                           # create what is missing, in the draft; the ids go back into the csv
+    dotnet run -- locales import achievements            # then the other languages, with the new ids
+    dotnet run -- locales export leaderboards            # leaderboard names out to ./leaderboard-translations.csv
+    dotnet run -- locales import leaderboards            # and back
+
+`games-definitions.csv` is one row per item: `slug` (your own key, never sent), `kind` (`achievement` |
+`leaderboard`), `name`, `description` (achievements only), `id` (written by the command), and
+
+- achievement: `type` (`standard` | `incremental`), `steps` (incremental only, 2..10000; the game's
+  `SetStepsAtLeast` must count to the same total), `points` (multiple of 5, 0..200, at most 1000 in the whole
+  project), `initial_state` (`REVEALED` | `HIDDEN`)
+- leaderboard: `score_order` (`LARGER_IS_BETTER` | `SMALLER_IS_BETTER`), `score_format` (`NUMERIC` |
+  `TIME_DURATION` | `CURRENCY`), `decimals`, `score_min`, `score_max`
+
+The whole csv is checked before the first request (types, steps, points and their sum, unique slugs and names).
+Name and description go in the default language; the other languages follow with `locales import
+achievements` / `locales import leaderboards`. Items are created one by one and the csv is saved after each, so
+the ids of what exists are never lost; a row with an id is skipped, and a row without one whose name an existing
+item already has takes over that item's id instead of creating a twin. A run that stopped half way is simply run
+again. Nothing is ever updated, deleted or published: publish the games services configuration in the console.
+
+`export-games` is read only: `kind, id, state, type, steps, points, initial_state, score_order, score_format,
+decimals, score_min, score_max, name, description`, where `state` says `draft only`, `published` or
+`published+draft`. `--games-project <id>` reads another project, e.g. to check where an old id lives.
+
+A language must be added to the games project before anything can be written in it (Manage translations in
+the console); both imports name the refused languages and skip them, so run them again after adding.
+
 #### Setup
 
 `GamesProjectId` in `config.json` - the number the console shows next to the game name - and the

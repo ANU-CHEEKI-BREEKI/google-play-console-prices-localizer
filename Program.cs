@@ -13,6 +13,8 @@ var commands = new CommandsCollection()
     new Command_Activate(),
     new Command_Restore(),
     new Command_LocalizePrices(),
+    new Command_ExportGames(),
+    new Command_CreateGames(),
     new Command_Vitals(),
     new Command_UploadBundle(),
     new Command_Locales(),
@@ -103,6 +105,9 @@ config.ReleaseNotesFilePath = Path.Combine(configDirectory, config.ReleaseNotesF
 config.ListingTranslationsFilePath = Path.Combine(configDirectory, config.ListingTranslationsFilePath);
 config.StoreImagesDirPath = Path.Combine(configDirectory, config.StoreImagesDirPath);
 config.AchievementIconsDirPath = Path.Combine(configDirectory, config.AchievementIconsDirPath);
+config.LeaderboardTranslationsFilePath = Path.Combine(configDirectory, config.LeaderboardTranslationsFilePath);
+config.GamesConfigFilePath = Path.Combine(configDirectory, config.GamesConfigFilePath);
+config.GamesDefinitionsFilePath = Path.Combine(configDirectory, config.GamesDefinitionsFilePath);
 config.VitalsOutputPath = Path.Combine(configDirectory, config.VitalsOutputPath);
 
 
@@ -121,6 +126,9 @@ config.LocalesFilePath = args.TryGetOption("--locales-file", config.LocalesFileP
 config.IapTranslationsFilePath = args.TryGetOption("--csv", config.IapTranslationsFilePath);
 config.ReleaseNotesFilePath = args.TryGetOption("--csv", config.ReleaseNotesFilePath);
 config.ListingTranslationsFilePath = args.TryGetOption("--csv", config.ListingTranslationsFilePath);
+config.LeaderboardTranslationsFilePath = args.TryGetOption("--csv", config.LeaderboardTranslationsFilePath);
+config.GamesConfigFilePath = args.TryGetOption("--csv", config.GamesConfigFilePath);
+config.GamesDefinitionsFilePath = args.TryGetOption("--csv", config.GamesDefinitionsFilePath);
 config.StoreImagesDirPath = args.TryGetOption("--images-dir", config.StoreImagesDirPath);
 config.AchievementIconsDirPath = args.TryGetOption("--icons-dir", config.AchievementIconsDirPath);
 config.DefaultLanguageCode = args.TryGetOption("--language", config.DefaultLanguageCode);
