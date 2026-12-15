@@ -43,6 +43,7 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
                 ("import", "achievement-icons") => new Command_LocalesImportAchievementIcons(),
                 ("import", "leaderboards") => new Command_LocalesImportLeaderboards(),
                 ("remove", "listing" or "listings") => new Command_LocalesRemoveListing(),
+                ("remove", "iaps") => new Command_LocalesRemoveIaps(),
 
                 _ => new Unknown(name, target),
             };
@@ -93,6 +94,7 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
             Console.WriteLine("locales import achievement-icons [options]");
             Console.WriteLine("locales import leaderboards [options]");
             Console.WriteLine("locales remove listing --locales <codes> [--confirm]");
+            Console.WriteLine("locales remove iaps --locales <codes> [--iap <ids>] [--confirm]");
             Console.WriteLine();
             Console.WriteLine();
 
@@ -119,6 +121,7 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
             CommandLinesUtils.PrintOption("import listing", "Write a translated store page csv back into the store listing, as one committed edit.");
             CommandLinesUtils.PrintOption("import images", "Upload the localized store images back, replacing each set that has local files.");
             CommandLinesUtils.PrintOption("remove listing", "Delete whole languages from the store listing, as one draft edit. A plan only without --confirm.");
+            CommandLinesUtils.PrintOption("remove iaps", "Delete whole languages from the One-time product listings, live, all products in one request. A plan only without --confirm.");
             CommandLinesUtils.PrintOption("import achievement-icons", "Upload the redrawn achievement icons into the draft, only the ones that differ from the export.");
 
             Console.WriteLine();
