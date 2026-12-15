@@ -9,7 +9,7 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
     /// Listings only. The patch carries an update mask of "listings", so prices, regions and purchase
     /// options are never part of the request and 'localize' keeps owning them.
     /// </summary>
-    public class Command_LocalesImportIaps : CommandBase
+    public class Command_LocalesImportIaps : Command_IapListingsBase
     {
         const string TitleField = "title";
         const string DescriptionField = "description";
@@ -97,12 +97,7 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
 
                 Console.WriteLine();
 
-                // Google demands a regions version on any product write, even one that only touches
-                // text. Every listed product already carries the one it was last written with, so the
-                // exchange rate endpoint is only asked when none of them does
-                var regionsVersion = changed.Select(p => p.RegionsVersion?.Version).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))
-                    ?? products.Values.Select(p => p.RegionsVersion?.Version).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))
-                    ?? await CurrentRegionsVersion();
+                var regionsVersion = await RegionsVersion(changed, products.Values);
 
                 if (string.IsNullOrWhiteSpace(regionsVersion))
                 {
@@ -113,23 +108,7 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
                 if (verbose)
                     Console.WriteLine($"regions version: {regionsVersion}");
 
-                // one batch, not thirty patches. Google writes a product in its own time, and asked
-                // one at a time it took a quarter of an hour each - the same thirty products go
-                // through in about two minutes when they are sent together
-                var body = new BatchUpdateOneTimeProductsRequest
-                {
-                    Requests = [.. changed.Select(product => new UpdateOneTimeProductRequest
-                    {
-                        OneTimeProduct = product,
-
-                        // listings only: without the mask this would be read as "here is the whole
-                        // product", and everything this command does not know about would be wiped
-                        UpdateMask = "listings",
-
-                        RegionsVersion = new RegionsVersion { Version = regionsVersion },
-                        LatencyTolerance = Extensions.LatencyTolerant,
-                    })],
-                };
+                var body = ListingsBatch(changed, regionsVersion);
 
                 var refused = new List<string>();
 
@@ -188,38 +167,6 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
         }
 
         /// <summary>
-        /// Sends the batch, riding out the 503s Google throws at a big one. null means it went
-        /// through, anything else is Google's own objection and worth reading
-        /// </summary>
-        async Task<Google.GoogleApiException?> SendBatch(BatchUpdateOneTimeProductsRequest body)
-        {
-            for (int attempt = 0; attempt < 5; attempt++)
-            {
-                try
-                {
-                    await Extensions.Timed("the listings update", async () =>
-                    {
-                        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(15));
-                        await Service!.Monetization.Onetimeproducts.BatchUpdate(body, Package).ExecuteAsync(timeout.Token);
-                    });
-
-                    return null;
-                }
-                catch (Google.GoogleApiException ex)
-                {
-                    // 5xx is Google being busy, not Google disagreeing
-                    if ((int)ex.HttpStatusCode < 500)
-                        return ex;
-
-                    Console.WriteLine($"      {ex.HttpStatusCode}, retrying...");
-                    await Task.Delay(TimeSpan.FromSeconds(5 * (attempt + 1)));
-                }
-            }
-
-            return null;
-        }
-
-        /// <summary>
         /// the language out of 'Product "x": Language bs isn't supported. Choose another language.'
         /// null when the message is not that one
         /// </summary>
@@ -243,22 +190,6 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
                 if (string.Equals(listing.LanguageCode, locale, StringComparison.OrdinalIgnoreCase))
                     product.Listings.Remove(listing);
             }
-        }
-
-        /// <summary>
-        /// The regions version Google is on right now. Read off the exchange rate endpoint, which is
-        /// the only place the api hands it out, and the price it is asked about does not matter
-        /// </summary>
-        async Task<string?> CurrentRegionsVersion()
-        {
-            var response = await Service!.Monetization
-                .ConvertRegionPrices(new ConvertRegionPricesRequest
-                {
-                    Price = new Money { CurrencyCode = "USD", Units = 1, Nanos = 0 }
-                }, Package)
-                .ExecuteAsync();
-
-            return response.RegionVersion?.Version;
         }
 
         /// <summary>

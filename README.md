@@ -599,6 +599,16 @@ The default language is refused. An app whose changes go to review automatically
 Google says "changesNotSentForReview must not be set", and the same command with `--review` sends it. Play Games
 Services and the products keep their languages.
 
+#### Dropping a language from the products: `remove iaps`
+
+    dotnet run -- locales remove iaps --locales bn-BD,hi-IN,ne-NP,sl            # the plan, nothing deleted
+    dotnet run -- locales remove iaps --locales bn-BD,hi-IN,ne-NP,sl --confirm  # deletes, live
+
+Every One-time product loses the title and description of those languages, all products in one request
+(`--iap` narrows it). Product listings have no draft: the change is live at once. The request carries the
+update mask `listings` only, so prices, regions and purchase options are untouched. The default language is
+refused, and so is a deletion that would leave a product with no listing at all.
+
 #### Screenshots and graphics: `images`
 
     dotnet run -- locales export images              # everything into ./store-images
