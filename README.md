@@ -411,6 +411,7 @@ Your Play Console account needs at least the *"View app information (read-only)"
     locales import listing          # the translated store page back up
     locales import images           # the localized images back up
     locales import achievement-icons  # the redrawn icons into the achievements draft
+    locales remove images           # the icon / feature graphic copies of every language but the default
 
 Google auto translates your **store page** and nothing else. Achievements and product listings stay in
 whatever language you typed them in, in every country - and the product listing is what the Play purchase
@@ -639,6 +640,22 @@ the language), then create the folders by hand - `--all-locales` has no meaning 
 import, export again to refresh the folders and the manifest. `--keep` appends instead of replacing,
 `--types` and `--locales` narrow a run, `--images-dir` moves the whole tree
 (config: `StoreImagesDirPath`, `./store-images` next to `config.json`).
+
+**Only screenshots are localized.** The `icon`, `featureGraphic` and `tvBanner` belong to the default
+language alone: a language with no copy of its own shows the default one, so one upload changes the whole
+store. A copy inside another language overrides the default there and silently goes stale the next time the
+default changes (Thirty Spartans showed its old dark icon in 36 languages for three months after the icon was
+colour-corrected, because a screenshot import had carried the icon folders along). So the import skips such a
+folder with a warning; `--localized-graphics` uploads it anyway, for a graphic that really must differ.
+
+#### Dropping per-language graphics: `remove images`
+
+    dotnet run -- locales remove images                      # the plan, nothing deleted
+    dotnet run -- locales remove images --confirm --review   # deletes, straight to review
+
+Deletes the icon, feature graphic and tv banner from every listing language except the default one, as one
+edit, so every language shows the default again. The default language is never touched. `--types` narrows or
+widens it (screenshot types only when named), `--locales` limits the languages; a draft without `--review`.
 
 #### Achievement icons: `achievement-icons`
 

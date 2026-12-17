@@ -83,6 +83,13 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
                     if (groups.Count == 0)
                         return;
 
+                    if (!Args.HasFlag("--localized-graphics"))
+                    {
+                        groups = DropSharedGraphics(groups, await DefaultLanguage(edit.Id));
+                        if (groups.Count == 0)
+                            return;
+                    }
+
                     await ReadRemote(groups, edit.Id);
 
                     MarkUnchanged(groups, manifest, verbose);
@@ -221,6 +228,28 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
                 Console.WriteLine("nothing left to upload.");
 
             return known;
+        }
+
+        static List<Group> DropSharedGraphics(List<Group> groups, string defaultLanguage)
+        {
+            var kept = new List<Group>();
+
+            foreach (var group in groups)
+            {
+                if (IsShared(group.Type) && !string.Equals(group.Language, defaultLanguage, StringComparison.OrdinalIgnoreCase))
+                {
+                    Console.WriteLine($"Warning: {group.Language}/{group.Type} skipped: the {group.Type} belongs to the default language '{defaultLanguage}' only, every other language shows that one.");
+                    Console.WriteLine("         'locales remove images' deletes copies already online; --localized-graphics uploads it anyway.");
+                    continue;
+                }
+
+                kept.Add(group);
+            }
+
+            if (kept.Count == 0)
+                Console.WriteLine("nothing left to upload.");
+
+            return kept;
         }
 
         async Task ReadRemote(List<Group> groups, string editId)
@@ -393,7 +422,7 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
 
         public override void PrintHelp()
         {
-            Console.WriteLine("locales import images [--images-dir <path>] [--types <type[,type...]>] [--locales <code[,code...]>] [--keep] [--review] [-n|--dry-run] [-v]");
+            Console.WriteLine("locales import images [--images-dir <path>] [--types <type[,type...]>] [--locales <code[,code...]>] [--keep] [--localized-graphics] [--review] [-n|--dry-run] [-v]");
             Console.WriteLine();
             Console.WriteLine();
 
@@ -403,6 +432,7 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
             CommandLinesUtils.PrintDescription($"A set that has local files replaces its online counterpart completely: delete all, upload in order. A set with no local folder is never touched, and a set that is still byte for byte what the export wrote (the '{ManifestFileName}' knows) is skipped - so only what was actually localized is sent, and re-running an unchanged folder does nothing.");
             CommandLinesUtils.PrintDescription("A folder for a language the store listing does not have is skipped with a warning - the language is created by 'locales import listing', text first, images second.");
             CommandLinesUtils.PrintDescription("Everything goes as one edit, committed at the end: on -n/--dry-run and on any failure the edit is discarded, and the deletions vanish with it - players never see half an import. The commit is a draft by default - the changes wait in the Play Console (Publishing overview) until a human sends them for review. Only --review sends them right away.");
+            CommandLinesUtils.PrintDescription($"The {string.Join(", ", SharedTypes)} go into the default language only: a folder of one of them under any other language is skipped with a warning, because a copy there overrides the default for that language and goes stale the next time the default changes. Screenshots are the only images meant to be localized.");
             CommandLinesUtils.PrintDescription($"Google's caps are checked before sending: at most 8 screenshots per type, one icon, one feature graphic, one tv banner. Wrong dimensions Google reports itself, per image, and the whole edit is then discarded here.");
 
             Console.WriteLine();
@@ -423,6 +453,10 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
             CommandLinesUtils.PrintOption(
                 "--keep",
                 "Add the local images after the existing ones instead of replacing them. Nothing is deleted."
+            );
+            CommandLinesUtils.PrintOption(
+                "--localized-graphics",
+                $"Upload {string.Join(", ", SharedTypes)} folders of languages other than the default too. Only for a graphic that really must differ per language."
             );
             CommandLinesUtils.PrintOption(
                 "--review",

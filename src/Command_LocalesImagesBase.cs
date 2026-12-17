@@ -31,6 +31,15 @@ namespace ANU.APIs.GoogleDeveloperAPI.IAPManaging
             "tvBanner",
         ];
 
+        // a copy in another language overrides the default there and goes stale silently when the default changes
+        protected static readonly string[] SharedTypes = ["icon", "featureGraphic", "tvBanner"];
+
+        protected static bool IsShared(string type)
+            => SharedTypes.Contains(type, StringComparer.OrdinalIgnoreCase);
+
+        protected async Task<string> DefaultLanguage(string editId)
+            => (await Service!.Edits.Details.Get(Package, editId).ExecuteAsync()).DefaultLanguage ?? "";
+
         /// <summary>google's caps: up to 8 screenshots per type, exactly one of everything else</summary>
         protected static int MaxCount(string type)
             => type.EndsWith("Screenshots", StringComparison.OrdinalIgnoreCase) ? 8 : 1;
